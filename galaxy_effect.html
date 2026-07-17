@@ -1,0 +1,11 @@
+<!DOCTYPE html><html><head><meta charset='UTF-8'><title>Galaxy</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#000}canvas{display:block}</style>
+</head><body><canvas id='c'></canvas><script>
+const c=document.getElementById('c'),g=c.getContext('2d');
+function rs(){c.width=innerWidth;c.height=innerHeight}rs();onresize=rs;
+const stars=[]; for(let i=0;i<1500;i++) stars.push({x:(Math.random()-.5)*2000,y:(Math.random()-.5)*2000,z:Math.random()*2000});
+function a(){g.fillStyle='rgba(0,0,0,.4)';g.fillRect(0,0,c.width,c.height);
+for(const s of stars){s.z-=8;if(s.z<=1)s.z=2000;let k=300/s.z,X=s.x*k+c.width/2,Y=s.y*k+c.height/2;
+if(X<0||X>c.width||Y<0||Y>c.height)continue; g.beginPath(); g.arc(X,Y,(1-s.z/2000)*4,0,6.28); g.fillStyle='white'; g.fill();}
+requestAnimationFrame(a)} a();
+</script></body></html>

@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Galaxy 1 — Particle Cloud</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; background: #000; overflow: hidden; }
+canvas { display: block; width: 100%; height: 100%; }
+#controls-panel {
+  position: fixed; top: 14px; right: 14px;
+  background: rgba(10,10,20,0.82); border: 0.5px solid rgba(255,255,255,0.12);
+  border-radius: 10px; padding: 14px 16px; min-width: 200px;
+  color: #ddd; font-size: 12px; font-family: monospace; z-index: 10;
+  backdrop-filter: blur(8px);
+}
+.ctrl-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; gap: 8px; }
+.ctrl-label { color: #aaa; min-width: 80px; }
+.ctrl-val { color: #fff; min-width: 36px; text-align: right; }
+input[type=range] { flex: 1; height: 3px; accent-color: #ff6030; cursor: pointer; }
+.color-swatch { width: 32px; height: 18px; border-radius: 4px; border: 0.5px solid rgba(255,255,255,0.2); cursor: pointer; }
+#hint { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+  color: rgba(255,255,255,0.35); font-size: 11px; font-family: monospace; pointer-events: none; letter-spacing: 0.08em; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="controls-panel">
+  <div class="ctrl-row"><span class="ctrl-label">count</span><input type="range" id="s-count" min="1000" max="15000" step="500" value="8000"><span class="ctrl-val" id="v-count">8000</span></div>
+  <div class="ctrl-row"><span class="ctrl-label">size</span><input type="range" id="s-size" min="0.005" max="0.08" step="0.005" value="0.02"><span class="ctrl-val" id="v-size">0.02</span></div>
+  <div class="ctrl-row"><span class="ctrl-label">radius</span><input type="range" id="s-radius" min="1" max="8" step="0.5" value="3"><span class="ctrl-val" id="v-radius">3</span></div>
+  <div class="ctrl-row"><span class="ctrl-label">branches</span><input type="range" id="s-branches" min="2" max="8" step="1" value="3"><span class="ctrl-val" id="v-branches">3</span></div>
+  <div class="ctrl-row"><span class="ctrl-label">spin</span><input type="range" id="s-spin" min="-3" max="3" step="0.1" value="1"><span class="ctrl-val" id="v-spin">1</span></div>
+  <div class="ctrl-row"><span class="ctrl-label">randomness</span><input type="range" id="s-rnd" min="1" max="8" step="0.5" value="2"><span class="ctrl-val" id="v-rnd">2</span></div>
+  <div class="ctrl-row"><span class="ctrl-label">inside</span><input type="color" id="c-inside" value="#ff6030" class="color-swatch"></div>
+  <div class="ctrl-row"><span class="ctrl-label">outside</span><input type="color" id="c-outside" value="#1b3984" class="color-swatch"></div>
+</div>
+<div id="hint">drag to orbit &nbsp;·&nbsp; scroll to zoom &nbsp;·&nbsp; move cursor near stars</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  const canvas = document.getElementById('c');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setClearColor(0x000005, 1);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 100);
+  camera.position.set(0, 3, 5);
+  camera.lookAt(0, 0, 0);
+
+  let params = {
+    count: 8000, size: 0.02, radius: 3, branches: 3,
+    spin: 1, rndPow: 2,
+    insideColor: new THREE.Color('#ff6030'),
+    outsideColor: new THREE.Color('#1b3984')
+  };
+
+  let geometry = null, material = null, points = null;
+
+  function generateGalaxy() {
+    if (points) { geometry.dispose(); material.dispose(); scene.remove(points); }
+    geometry = new THREE.BufferGeometry();
+    const positions = new Float32Array(params.count * 3);
+    const colors = new Float32Array(params.count * 3);
+    const sizes = new Float32Array(params.count);
+    const ic = params.insideColor, oc = params.outsideColor;
+    const mixColor = new THREE.Color();
+    for (let i = 0; i < params.count; i++) {
+      const i3 = i * 3;
+      const r = Math.random() * params.radius;
+      const branchAngle = ((i % params.branches) / params.branches) * Math.PI * 2;
+      const spinAngle = r * params.spin;
+      const rndX = Math.pow(Math.random(), params.rndPow) * (Math.random() < 0.5 ? 1 : -1);
+      const rndY = Math.pow(Math.random(), params.rndPow) * (Math.random() < 0.5 ? 1 : -1);
+      const rndZ = Math.pow(Math.random(), params.rndPow) * (Math.random() < 0.5 ? 1 : -1);
+      positions[i3]     = Math.cos(branchAngle + spinAngle) * r + rndX;
+      positions[i3 + 1] = rndY * 0.5;
+      positions[i3 + 2] = Math.sin(branchAngle + spinAngle) * r + rndZ;
+      mixColor.lerpColors(ic, oc, r / params.radius);
+      colors[i3] = mixColor.r; colors[i3+1] = mixColor.g; colors[i3+2] = mixColor.b;
+      sizes[i] = params.size * (0.5 + Math.random() * 0.5);
+    }
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geometry.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+
+    material = new THREE.ShaderMaterial({
+      vertexColors: true, transparent: true, depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uTime: { value: 0 },
+        uMouse: { value: new THREE.Vector3(9999,9999,9999) },
+        uPixelRatio: { value: renderer.getPixelRatio() }
+      },
+      vertexShader: `
+        attribute float aSize;
+        varying vec3 vColor;
+        uniform float uTime;
+        uniform vec3 uMouse;
+        uniform float uPixelRatio;
+        void main() {
+          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+          vec3 worldPos = (modelMatrix * vec4(position, 1.0)).xyz;
+          float dist = length(worldPos - uMouse);
+          float repel = smoothstep(0.8, 0.0, dist) * 0.6;
+          vec3 dir = normalize(worldPos - uMouse + vec3(0.001));
+          mvPos.xyz += (normalMatrix * dir) * repel * 0.4;
+          gl_PointSize = aSize * 400.0 * uPixelRatio * (1.0 / -mvPos.z);
+          gl_PointSize += repel * 6.0;
+          vColor = color + repel * vec3(0.6, 0.3, 0.1);
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vColor;
+        void main() {
+          float d = length(gl_PointCoord - vec2(0.5));
+          if (d > 0.5) discard;
+          float alpha = 1.0 - smoothstep(0.1, 0.5, d);
+          gl_FragColor = vec4(vColor, alpha);
+        }
+      `
+    });
+    points = new THREE.Points(geometry, material);
+    scene.add(points);
+  }
+
+  generateGalaxy();
+
+  let isDragging = false, prevMX = 0, prevMY = 0;
+  let spherical = { theta: 0.4, phi: 1.1, r: 5.5 };
+  const mouse2D = { x: 0, y: 0 };
+  const mouseWorld = new THREE.Vector3();
+  const raycaster = new THREE.Raycaster();
+  const mousePlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const planeTarget = new THREE.Vector3();
+
+  document.addEventListener('mousedown', e => { isDragging = true; prevMX = e.clientX; prevMY = e.clientY; });
+  window.addEventListener('mouseup', () => isDragging = false);
+  document.addEventListener('mousemove', e => {
+    mouse2D.x = (e.clientX / window.innerWidth) * 2 - 1;
+    mouse2D.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    if (isDragging) {
+      const dx = e.clientX - prevMX, dy = e.clientY - prevMY;
+      spherical.theta -= dx * 0.008;
+      spherical.phi = Math.max(0.2, Math.min(Math.PI - 0.2, spherical.phi + dy * 0.008));
+      prevMX = e.clientX; prevMY = e.clientY;
+    }
+  });
+  document.addEventListener('mouseleave', () => mouseWorld.set(9999,9999,9999));
+  document.addEventListener('wheel', e => {
+    spherical.r = Math.max(1.5, Math.min(12, spherical.r + e.deltaY * 0.01));
+    e.preventDefault();
+  }, { passive: false });
+
+  document.addEventListener('touchstart', e => { isDragging = true; prevMX = e.touches[0].clientX; prevMY = e.touches[0].clientY; });
+  document.addEventListener('touchend', () => isDragging = false);
+  document.addEventListener('touchmove', e => {
+    if (!isDragging) return;
+    const dx = e.touches[0].clientX - prevMX, dy = e.touches[0].clientY - prevMY;
+    spherical.theta -= dx * 0.008;
+    spherical.phi = Math.max(0.2, Math.min(Math.PI - 0.2, spherical.phi + dy * 0.008));
+    prevMX = e.touches[0].clientX; prevMY = e.touches[0].clientY;
+  }, { passive: true });
+
+  const autoOrbit = { active: true };
+  document.addEventListener('mousedown', () => autoOrbit.active = false);
+  setInterval(() => {
+    if (!isDragging && !autoOrbit.active) autoOrbit.active = true;
+    if (autoOrbit.active) spherical.theta += 0.003;
+  }, 16);
+
+  const clock = new THREE.Clock();
+  function animate() {
+    requestAnimationFrame(animate);
+    const t = clock.getElapsedTime();
+    if (points) {
+      material.uniforms.uTime.value = t;
+      points.rotation.y = t * 0.04;
+      raycaster.setFromCamera(mouse2D, camera);
+      if (raycaster.ray.intersectPlane(mousePlane, planeTarget)) {
+        mouseWorld.lerp(planeTarget, 0.1);
+        material.uniforms.uMouse.value.copy(mouseWorld);
+      }
+    }
+    camera.position.x = spherical.r * Math.sin(spherical.phi) * Math.cos(spherical.theta);
+    camera.position.y = spherical.r * Math.cos(spherical.phi);
+    camera.position.z = spherical.r * Math.sin(spherical.phi) * Math.sin(spherical.theta);
+    camera.lookAt(0, 0, 0);
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  window.addEventListener('resize', () => {
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    if (material) material.uniforms.uPixelRatio.value = renderer.getPixelRatio();
+  });
+
+  function bindSlider(id, valId, key, regenFn) {
+    const sl = document.getElementById(id), val = document.getElementById(valId);
+    sl.addEventListener('input', () => {
+      params[key] = parseFloat(sl.value);
+      val.textContent = sl.value;
+      if (regenFn) regenFn();
+    });
+  }
+  bindSlider('s-count','v-count','count', generateGalaxy);
+  bindSlider('s-size','v-size','size', generateGalaxy);
+  bindSlider('s-radius','v-radius','radius', generateGalaxy);
+  bindSlider('s-branches','v-branches','branches', generateGalaxy);
+  bindSlider('s-spin','v-spin','spin', generateGalaxy);
+  bindSlider('s-rnd','v-rnd','rndPow', generateGalaxy);
+  document.getElementById('c-inside').addEventListener('input', e => { params.insideColor.set(e.target.value); generateGalaxy(); });
+  document.getElementById('c-outside').addEventListener('input', e => { params.outsideColor.set(e.target.value); generateGalaxy(); });
+})();
+</script>
+</body>
+</html>

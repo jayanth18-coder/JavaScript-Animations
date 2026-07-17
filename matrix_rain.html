@@ -1,0 +1,14 @@
+<!DOCTYPE html><html><head><meta charset='UTF-8'><title>Matrix Rain</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block}</style>
+</head><body><canvas id='c'></canvas><script>
+const c=document.getElementById('c'),x=c.getContext('2d');
+function r(){c.width=innerWidth;c.height=innerHeight}r();onresize=r;
+const chars='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+const fs=16; let cols=Math.floor(innerWidth/fs); let drops=Array(cols).fill(1);
+setInterval(()=>{
+x.fillStyle='rgba(0,0,0,.08)';x.fillRect(0,0,c.width,c.height);
+x.fillStyle='#0F0';x.font=fs+'px monospace';
+for(let i=0;i<drops.length;i++){let t=chars[Math.floor(Math.random()*chars.length)];
+x.fillText(t,i*fs,drops[i]*fs); if(drops[i]*fs>c.height&&Math.random()>.975)drops[i]=0; drops[i]++;}
+},33);
+</script></body></html>
